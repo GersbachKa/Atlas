@@ -14,6 +14,9 @@ import random
 from sklearn.decomposition import PCA
 from functools import cached_property
 
+# Dispersion delays scale as f^-2: the chromatic index a `dm` block is built with.
+DM_CHROM_INDEX = 2.0
+
 class Red:
     """Per-pulsar red-noise signal on a Fourier (sine/cosine) basis.
 
@@ -775,6 +778,10 @@ class SuperSignal:
         ``has_gtm`` / ``has_det`` mirror its keys.
     get_Fmat_concat : array, [n_toas, nmodes]
         The assembled T-matrix, ``[timing | shared block | separate blocks]``.
+        A ``dm`` block carries the DM chromatic index: each TOA's row is
+        scaled by ``(f_ref / f_radio)**DM_CHROM_INDEX``.
+    chrom_idxs : slice or None
+        Column slice of the ``dm`` block, or None without one.
     signal_comb_idxs : dict[str, slice]
         Column slice of each signal (plus ``'timing'``) within that matrix.
     nmodes : int
@@ -828,6 +835,17 @@ class SuperSignal:
         self.linear_timing = self.data.linear_timing
         self.marg_tm = self.data.marg
         self.Mmat = self.data.Mmat
+
+        # Linear, UN-marginalised timing needs its columns in the T-matrix;
+        # without `ltm|` every column offset below shifts by the timing width
+        # and the log-density comes out NaN instead of failing.
+        include_timing = sutils.parse_basis_string(signal_combination_string)['include_timing']
+        if self.linear_timing and not self.marg_tm and not include_timing:
+            raise ValueError(
+                "linear_timing=True with marg_timing=False needs the timing "
+                "columns in the T-matrix: prefix the combination string with "
+                f"'ltm|' (got {signal_combination_string!r}), or set "
+                "marg_timing=True.")
         
         # linear timing model attributes
         if self.marg_tm:
@@ -848,7 +866,28 @@ class SuperSignal:
         self.get_Fmat_concat, self.signal_comb_idxs = self.build_basis(self.signal_combination_string, self.signal_map)
         self.chrom_idxs = self.signal_comb_idxs['dm'] if 'dm' in self.signal_comb_idxs.keys() else None
         if self.chrom_idxs is not None:
-            self.get_Fmat_concat = self.update_red_basis(chrom_index = jnp.ones(self.data.npsrs) * 2)
+            # build_basis returns the dm block achromatic; give it the DM index.
+            self.get_Fmat_concat = self._scale_chromatic(
+                self.get_Fmat_concat, jnp.ones(self.data.npsrs) * DM_CHROM_INDEX)
+
+        # Extra per-pulsar blocks (chrom / cquad / sw): any signal flagged
+        # `is_extra_block`.  They must be separate (not shared) blocks; their
+        # phi comes from `extra_components` in the phi model, in column order.
+        self.extra_names = sorted(
+            [n for n, s in self.signal_map.items() if getattr(s, 'is_extra_block', False)],
+            key=lambda n: self.signal_comb_idxs[n].start)
+        shared = sutils.parse_basis_string(self.signal_combination_string)['shared_names']
+        bad = [n for n in self.extra_names if n in shared]
+        if bad:
+            raise ValueError(f"{bad} must be separate blocks (after ';'), not shared.")
+        # Blocks whose basis follows the sampled chromatic-GP index.
+        self.chrom_gp_names = [n for n in self.extra_names
+                               if hasattr(self.signal_map[n], 'rescale')]
+        # Their T-matrix columns (static), for partial helper updates.
+        self.chrom_gp_cols = (np.concatenate([sutils._as_positions(self.signal_comb_idxs[n])
+                                              for n in self.chrom_gp_names])
+                              if self.chrom_gp_names else np.zeros(0, dtype=int))
+        self._partial_cores = {}
 
         # Total column count of the assembled T-matrix: timing + every Fourier
         # block + any deterministic block.  NOT 2*nfreqs of a single signal.
@@ -878,22 +917,60 @@ class SuperSignal:
 
         self.model_maker()
         
-    @jit_method     
-    def update_red_basis(self, chrom_index):
-        """        
-        Update the red noise basis using a
-        chromatic index per pulsar. 
+    @jit_method
+    def update_red_basis(self, chrom_index, red_noise_basis=None):
+        """
+        Return the red noise basis with the dm block's chromatic index set
+        per pulsar.
 
         Args:
             chrom_index: The chromatic index per pulsar.
             The shape of the array must be (npsrs)
+            red_noise_basis: The T-matrix to rescale; defaults to
+            ``get_Fmat_concat``.  Its dm block must carry the DM index, as
+            ``get_Fmat_concat``'s does, so pass the basis as built rather
+            than the output of an earlier call.
 
         Returns:
             the updated red noise basis
         """
+        if red_noise_basis is None:
+            red_noise_basis = self.get_Fmat_concat
+        # Relative to the DM index the basis already carries, so no second,
+        # achromatic copy of the dm block has to be stored or traced.
+        return self._scale_chromatic(red_noise_basis, chrom_index - DM_CHROM_INDEX)
+
+    def update_chrom_gp_basis(self, chrom_gp_index, red_noise_basis=None):
+        """Re-index the chromatic-GP blocks (``chrom`` and ``cquad``) per pulsar.
+
+        Both blocks share one index, as in enterprise ``chrom_quad``: the GP
+        columns are rescaled by ``(f_ref/nu)**(index - reference)`` and the
+        quadratic is rebuilt (renormalised, timing projected out if enabled).
+
+        Args:
+            chrom_gp_index: (npsrs,) chromatic index per pulsar.
+            red_noise_basis: T-matrix to update; defaults to
+                ``get_Fmat_concat``.  Its chromatic blocks must still be at the
+                reference index, so pass the basis as built (it may already
+                carry an ``update_red_basis`` DM re-indexing -- the blocks are
+                disjoint).
+        Returns:
+            The updated basis.
+        """
+        if red_noise_basis is None:
+            red_noise_basis = self.get_Fmat_concat
+        for name in self.chrom_gp_names:
+            sl = self.signal_comb_idxs[name]
+            sig = self.signal_map[name]
+            red_noise_basis = red_noise_basis.at[:, sl].set(
+                sig.rescale(red_noise_basis[:, sl], chrom_gp_index))
+        return red_noise_basis
+
+    def _scale_chromatic(self, basis, chrom_index):
+        """Scale each TOA's row of the dm block by ``(f_ref / f_radio)**chrom_index``."""
         index = chrom_index[self.data.dm_exploder_idxs]
         DM = self.data.ref_over_radio_freqs ** index
-        return self.get_Fmat_concat.at[:, self.chrom_idxs].multiply(DM[:, None])
+        return basis.at[:, self.chrom_idxs].multiply(DM[:, None])
 
     def padd_tm_design_matrix(self):
         """        
@@ -1082,6 +1159,81 @@ class SuperSignal:
 
         return get_helpers
 
+    def get_helpers_partial(self, red_noise_basis, base_helpers, cols=None, **kwargs):
+        """TNT / TNr / rNr / logdet_N after a change to only some columns of T.
+
+        Recomputes ``C^T N^-1 [T | r]`` for the changed columns ``C`` and
+        writes it into ``base_helpers``; see
+        ``WhiteCov.get_red_helpers_partial``.  ``base_helpers`` must come from
+        ``get_helpers`` with the SAME white noise and residuals, and every
+        column outside ``cols`` must be unchanged.
+
+        Parameters
+        ----------
+        red_noise_basis : array [n_toas, nmodes]
+            The updated T-matrix (traced).
+        base_helpers : tuple
+            Previous ``(TNT, TNr, rNr, logdet_N)`` (traced).
+        cols : 1-D int array or slice, optional
+            Columns that changed (static).  Defaults to the chromatic-GP
+            columns (``chrom`` and ``cquad``), the ones ``update_chrom_gp_basis``
+            rewrites.
+        **kwargs
+            ``white_noise_params`` / ``reff`` when not bound at construction,
+            as for ``get_helpers``.
+        """
+        cols = self.chrom_gp_cols if cols is None else cols
+        key = tuple(int(c) for c in sutils._as_positions(cols))
+        core = self._partial_cores.get(key)
+        if core is None:
+            bound = dict(N_list=self.data.Nmat, cols=np.asarray(key, dtype=int))
+            if self.fixed_wn:
+                bound['white_noise_params'] = self.data.fixed_white_noise_params
+            if self.fixed_res:
+                bound['reff'] = jnp.concat(self.data.raw_residuals)[:, None]
+            core = jit(partial(self._partial_unjitted, **bound))
+            self._partial_cores[key] = core
+        return core(red_noise_basis=red_noise_basis, base_helpers=base_helpers, **kwargs)
+
+    def get_static_helpers(self, red_noise_basis=None, **kwargs):
+        """Residual-independent helper parts ``(TNT, N^-1 T, logdet_N)``.
+
+        For a sampled nonlinear timing model with FIXED white noise and a
+        fixed basis: compute once, then ``get_helpers_from_static`` each step
+        (cost ~ n_toa * nmodes instead of n_toa * nmodes^2).  Pass
+        ``white_noise_params`` unless they were fixed at construction.
+        """
+        if red_noise_basis is None:
+            red_noise_basis = self.get_Fmat_concat
+        wn = kwargs.get('white_noise_params', self.data.fixed_white_noise_params
+                        if self.fixed_wn else None)
+        if not hasattr(self, '_static_core'):
+            self._static_core = jit(self.data.Nmat.get_static_helpers)
+        return self._static_core(red_noise_basis, wn)
+
+    def get_helpers_from_static(self, static, **kwargs):
+        """(TNT, TNr, rNr, logdet_N) from ``get_static_helpers`` and the
+        current residuals (``reff``, unless fixed at construction)."""
+        if not hasattr(self, '_from_static_core'):
+            bound = dict(N_list=self.data.Nmat)
+            if self.fixed_wn:
+                bound['white_noise_params'] = self.data.fixed_white_noise_params
+            if self.fixed_res:
+                bound['reff'] = jnp.concat(self.data.raw_residuals)
+            self._from_static_core = jit(partial(self._from_static_unjitted, **bound))
+        return self._from_static_core(static=static, **kwargs)
+
+    @staticmethod
+    def _from_static_unjitted(static, N_list, white_noise_params, reff):
+        return N_list.get_red_helpers_from_static(static, reff, white_noise_params)
+
+    @staticmethod
+    def _partial_unjitted(red_noise_basis, base_helpers, N_list, cols,
+                          white_noise_params, reff):
+        return N_list.get_red_helpers_partial(
+            red_noise_basis=red_noise_basis, cols=cols, base_helpers=base_helpers,
+            residuals=reff, white_noise_params=white_noise_params)
+
     def model_maker(self):
         """Build ``self.model``, the phi model for the assembled basis.
 
@@ -1121,6 +1273,10 @@ class SuperSignal:
                 dm_bins               = self.signal_map['dm'].nfreqs,
                 f_dm                  = self.signal_map['dm'].freqs,
             )
+
+        if self.extra_names:
+            model_kwargs['extra_components'] = [
+                self.signal_map[n].extra_component() for n in self.extra_names]
 
         if not self.has_cor:
             model_kwargs.update(dict(
@@ -1325,7 +1481,7 @@ class SuperSignal:
         # unconditionally is what made both reparameterised likelihoods raise
         # KeyError('timing') for any string without 'ltm'.
         P_parts = [self.signal_comb_idxs[k]
-                   for k in ('timing', 'unc', 'dm', 'gtm')
+                   for k in ('timing', 'unc', 'dm', 'gtm', *self.extra_names)
                    if k in self.signal_comb_idxs]
         if not P_parts:
             raise ValueError(
@@ -1381,8 +1537,19 @@ class SuperSignal:
         else:
             return jit(partial(self.__lnposterior_reparam, D_params=None))
 
-    def partial_marg_lnposterior(self, helpers, red_params, z, D_params=None):
+    def partial_marg_lnposterior(self, helpers, red_params, z, D_params=None,
+                                 beta=None, return_lnlike=False):
         """Public entry point — dispatches to the cached jitted implementation.
+
+        ``beta`` (thermodynamic integration) tempers the likelihood with the
+        non-GWB coefficients marginalised, L_partial(r | g, theta), leaving the
+        prior on the GWB coefficients untempered::
+
+            q_beta = pi(theta) N(g; 0, phi_G) L_partial^beta
+
+        ``beta=None`` is the ordinary posterior (beta = 1).  With
+        ``return_lnlike=True`` the result is ``(log_density, g, ln L_partial)``;
+        ``E_beta[ln L_partial]`` is the TI integrand.
 
         Requires a 'cor' block, unlike `lnposterior_reparam`. Checked here
         rather than in `partial_marg_lnposterior_helper`, which
@@ -1397,10 +1564,12 @@ class SuperSignal:
                 f"string {self.signal_combination_string!r} has none. Use "
                 "lnposterior_reparam instead."
             )
+        b = jnp.asarray(1.0 if beta is None else beta, dtype=jnp.float64)
         if self.has_det:
-            return self._jitted_partial_marg_lnposterior(helpers, red_params, z, D_params)
+            out = self._jitted_partial_marg_lnposterior(helpers, red_params, z, D_params, beta=b)
         else:
-            return self._jitted_partial_marg_lnposterior(helpers, red_params, z)
+            out = self._jitted_partial_marg_lnposterior(helpers, red_params, z, beta=b)
+        return out if return_lnlike else out[:2]
             
     def lnposterior_reparam(self, helpers, red_params, z, D_params=None):
         """Public entry point — dispatches to the cached jitted implementation.
@@ -1538,7 +1707,80 @@ class SuperSignal:
 
         return log_density, coeff[..., 0]
 
-    def __partial_marg_lnposterior(self, helpers, red_params, z, D_params=None):
+    def partial_marg_switch_lnposterior(self, helpers, red_params, z, beta, other):
+        """Model-switch thermodynamic integration between two GWB priors.
+
+        ``other`` is a SuperSignal for model A (beta = 0) built on the same
+        data, basis and parameter layout as this one (model B, beta = 1) --
+        e.g. CURN (``zero_orf``) against HD.  Every non-GWB coefficient is
+        marginalised as in ``partial_marg_lnposterior``; the data likelihood
+        is the same in both models and is NOT tempered.  Only the GWB prior
+        moves along the path::
+
+            q_beta = p(eta) L_partial(r | g, eta)
+                     N(g; 0, Phi_A)^(1 - beta) N(g; 0, Phi_B)^beta
+
+        Returns ``(log_density, g, delta)`` with
+        ``delta = ln N(g; 0, Phi_B) - ln N(g; 0, Phi_A)``;
+        ``ln BF_{B,A} = int_0^1 E_beta[delta] d beta``.
+        """
+        if self.has_det or other.has_det:
+            raise ValueError("model-switch TI does not support deterministic signals yet")
+        if self.signal_comb_idxs.get('cor') is None or other.signal_comb_idxs.get('cor') is None:
+            raise ValueError("model-switch TI needs a 'cor' block in both models")
+        if self.nmodes != other.nmodes or \
+                self.model.upper_prior_lim_all.shape != other.model.upper_prior_lim_all.shape:
+            raise ValueError("model-switch TI needs both models on the same basis and "
+                             "parameter layout (e.g. the same model with a different fixed ORF)")
+        cache = self.__dict__.setdefault('_switch_jits', {})
+        key = id(other)
+        if key not in cache:
+            cache[key] = jit(partial(self._partial_marg_switch, other_model=other.model))
+        return cache[key](helpers, red_params, z, jnp.asarray(beta, dtype=jnp.float64))
+
+    def _partial_marg_switch(self, helpers, red_params, z, beta, other_model):
+        TNT, TNr, rNr, logdet_N = helpers
+        cor_idx, P_idx, _ = self.partial_marg_lnposterior_helper
+        GG = TNT[:, *sutils.block_slice(cor_idx)]
+        PP = TNT[:, *sutils.block_slice(P_idx)]
+        GP = TNT[:, *sutils.block_slice(cor_idx, P_idx)]
+        Gr = TNr[:, sutils.vec_slice(cor_idx), None]
+        Pr = TNr[:, sutils.vec_slice(P_idx), None]
+
+        phiinv_B, logdet_B, phiinv_P, logdet_phi_P = self.model.partial_reparm_helper(red_params, self._pad_mask)
+        phiinv_A, logdet_A, _, _ = other_model.partial_reparm_helper(red_params, self._pad_mask)
+
+        dP = jnp.arange(PP.shape[-1])
+        Sigma_inv_P = PP.at[:, dP, dP].add(phiinv_P)
+        chol_P = jsl.cho_factor(Sigma_inv_P, lower=True)
+        Sigma_P = jsl.cho_solve(chol_P, jnp.broadcast_to(jnp.identity(PP.shape[-1]), PP.shape))
+        logdet_Sigma_inv_P = 2 * jnp.sum(jnp.log(jnp.diagonal(chol_P[0], axis1=-2, axis2=-1)))
+
+        U = 0.5 * Pr.mT @ Sigma_P @ Pr
+        V = -GP @ Sigma_P @ Pr + Gr
+        W = -GP @ Sigma_P @ GP.mT + GG
+
+        # whitening with the mixed prior precision (diagonal part, per pulsar)
+        dG = jnp.arange(W.shape[-1])
+        dA = jnp.diagonal(phiinv_A, axis1=1, axis2=2).T
+        dB = jnp.diagonal(phiinv_B, axis1=1, axis2=2).T
+        Psi = W.at[:, dG, dG].add((1.0 - beta) * dA + beta * dB)
+        L = jsl.cho_factor(Psi, lower=True)
+        g_hat = jsl.cho_solve(L, V)
+        g = g_hat + jax.lax.linalg.triangular_solve(L[0], z[..., None], left_side=True,
+                                                    lower=True, transpose_a=True)
+        lndet_Jac = -jnp.sum(jnp.log(L[0].diagonal(axis1=-2, axis2=-1)))
+
+        lnL_partial = -0.5 * (logdet_N + logdet_phi_P + logdet_Sigma_inv_P) \
+            + jnp.sum(U + g.mT @ V - 0.5 * g.mT @ W @ g) - 0.5 * rNr
+        gt, gp = g.transpose(1, 2, 0), g.transpose(1, 0, 2)
+        ln_prior_A = -0.5 * (gt @ phiinv_A @ gp).sum() - 0.5 * logdet_A
+        ln_prior_B = -0.5 * (gt @ phiinv_B @ gp).sum() - 0.5 * logdet_B
+        delta = ln_prior_B - ln_prior_A
+        result = lnL_partial + ln_prior_A + beta * delta + lndet_Jac
+        return result, g, delta
+
+    def __partial_marg_lnposterior(self, helpers, red_params, z, D_params=None, beta=1.0):
         """Log-posterior with the GWB coefficients kept and the rest marginalized.
 
         The non-GWB coefficients (timing, IRN, DM, GTM) are integrated out
@@ -1556,11 +1798,19 @@ class SuperSignal:
         D_params : tuple or None
             (det_params, psr_phases, psr_dists); required iff ``self.has_det``.
 
+        beta : float, default 1.0
+            Power on the likelihood with the non-GWB coefficients marginalised
+            (thermodynamic integration).  The GWB prior, the reparameterisation
+            Jacobian and the parameter priors are not tempered; ``g`` is
+            reparameterised with the tempered precision ``beta W + phi_G^-1``.
+
         Returns
         -------
         log_density : float
         g : array, [npsr, n_gwb_modes]
             The GWB coefficients implied by ``z``.
+        lnL_partial : float
+            ln L_partial(r | g, theta), the TI integrand.
         """
         # unpack helper objects
         TNT, TNr, rNr, logdet_N = helpers
@@ -1614,15 +1864,21 @@ class SuperSignal:
 
         W_inv_without_prior = -GP @ Sigma_P @ GP.mT + GG
 
-        # normalization
-        norm = -0.5 * (logdet_N + logdet_phi_G + logdet_phi_P + logdet_Sigma_inv_P)
+        # normalization, split into the part that belongs to the likelihood
+        # with P marginalised (tempered by beta) and the GWB prior (not)
+        norm_like = -0.5 * (logdet_N + logdet_phi_P + logdet_Sigma_inv_P)
+        norm_prior = -0.5 * logdet_phi_G
 
-        # standardizing transformation
+        # standardizing transformation, with the tempered precision
+        # beta * W + phi_G^-1 (beta = 1: the usual posterior precision), so the
+        # sampler sees a well-conditioned target at every beta.  The ORF
+        # correlations of phi_G^-1 enter through `lnprior` below; only its
+        # diagonal is used here, as before.
         diag_idxs_G = jnp.arange(W_inv_without_prior.shape[-1])
         phiinv_G_diag = jnp.diagonal(phiinv_G, axis1=1, axis2=2).T
-        W_inv_curn = W_inv_without_prior.at[:, diag_idxs_G, diag_idxs_G].add(phiinv_G_diag)
+        W_inv_curn = (beta * W_inv_without_prior).at[:, diag_idxs_G, diag_idxs_G].add(phiinv_G_diag)
         W_inv_curn_L = jsl.cho_factor(W_inv_curn, lower=True)
-        g_hat = jsl.cho_solve(W_inv_curn_L, V)
+        g_hat = jsl.cho_solve(W_inv_curn_L, beta * V)
         Lz = jax.lax.linalg.triangular_solve(W_inv_curn_L[0], z[..., None],
                                             left_side=True, lower=True, transpose_a=True)
         g = g_hat + Lz  # [npsr, nmodes, 1]
@@ -1632,5 +1888,6 @@ class SuperSignal:
         lnprior = -0.5 * (g.transpose(1, 2, 0) @ phiinv_G @ g.transpose(1, 0, 2)).sum()
 
         # `rNr` enters exactly once, here, outside the per-pulsar sum.
-        result = norm + lnprior + lndet_Jac + jnp.sum(ln_likelihood) - 0.5 * rNr
-        return result, g
+        lnL_partial = norm_like + jnp.sum(ln_likelihood) - 0.5 * rNr
+        result = norm_prior + lnprior + lndet_Jac + beta * lnL_partial
+        return result, g, lnL_partial
