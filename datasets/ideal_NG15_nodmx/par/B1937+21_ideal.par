@@ -1,0 +1,54 @@
+# Created: 2026-10-07T14:23:03.327585
+# PINT_version: 1.1.5
+# User: kyleg
+# Host: ASLNX-BHQ7Z84.vuds.vanderbilt.edu
+# OS: Linux-6.11.0-24-generic-x86_64-with-glibc2.39
+# Python: 3.12.13 | packaged by conda-forge | (main, Mar  5 2026, 16:50:00) [GCC 14.3.0]
+# Format: pint
+# read_time: 2026-10-07T14:13:01.436260
+# allow_tcb: False
+# convert_tcb: False
+# allow_T2: False
+# original_name: ../../datasets/ideal_NG15_nodmx/par/B1937+21_ideal.par
+PSR                              B1937+21
+EPHEM                               DE440
+CLOCK                        TT(BIPM2019)
+UNITS                                 TDB
+START              53267.0860049534415394
+FINISH             59065.1290488744371528
+INFO                                   -f
+TIMEEPH                              FB90
+T2CMETHOD                        IAU2000B
+DILATEFREQ                              N
+DMDATA                                  N
+NTOA                                23023
+CHI2                    22762.30850086703
+ELONG                 301.973244484302029 1 0.00000000388241803886
+ELAT                   42.296752077547630 1 0.00000000420223660466
+PMELONG             -0.027269434362946144 1 0.0024535915200326144
+PMELAT                -0.4082297110287356 1 0.003608549234423484
+PX                     0.2668867212161056 1 0.03081061022934958
+ECL                              IERS2010
+POSEPOCH           56166.0000000000000000
+F0                   641.9282301726891648 1 1.8838689022674905277e-13
+F1              -4.3308491119290706172e-14 1 4.7032073819334245006e-20
+PEPOCH             56166.0000000000000000
+CORRECT_TROPOSPHERE                         Y
+PLANET_SHAPIRO                          Y
+NE_SW                                 0.0
+NE_SW1                                0.0
+SWM                                     0
+DM                   71.10006022409252599
+DM1                                   0.0
+DMEPOCH            56166.0000000000000000
+FD1                 0.0006606650790174378 1 6.959400385376783e-05
+FD2                 -0.000659121233723762 1 6.977277588007869e-05
+FD3                 0.0004343366246388599 1 4.6516419334435014e-05
+FD4               -0.00019798655078221233 1 2.1627257660608505e-05
+FD5                 4.698283167915086e-05 1 5.443240996505342e-06
+TZRMJD             55616.4178018924963079
+TZRSITE                                GB
+TZRFRQ                           1742.942
+JUMP            -fe Rcvr_800   -1.5167969185324312e-05 1 5.1195335851444845e-08
+JUMP            -fe L-wide   -2.5840508402332355e-06 1 1.8241549371928042e-08
+JUMP            -fe Rcvr1_2   -1.2238205968115551e-05 1 1.8088062132206996e-08

@@ -1,0 +1,51 @@
+# Created: 2026-10-07T15:09:08.229627
+# PINT_version: 1.1.5
+# User: kyleg
+# Host: ASLNX-BHQ7Z84.vuds.vanderbilt.edu
+# OS: Linux-6.11.0-24-generic-x86_64-with-glibc2.39
+# Python: 3.12.13 | packaged by conda-forge | (main, Mar  5 2026, 16:50:00) [GCC 14.3.0]
+# Format: pint
+# read_time: 2026-10-07T14:20:37.052843
+# allow_tcb: False
+# convert_tcb: False
+# allow_T2: False
+# original_name: ../../datasets/ideal_NG15_nodmx/par/J1911+1347_ideal.par
+PSR                            J1911+1347
+EPHEM                               DE440
+CLOCK                        TT(BIPM2023)
+UNITS                                 TDB
+START              56498.1600530600502083
+FINISH             59051.1974372971708796
+INFO                                   -f
+TIMEEPH                              FB90
+T2CMETHOD                        IAU2000B
+DILATEFREQ                              N
+DMDATA                                  N
+NTOA                                 3786
+CHI2                   10660.200176111333
+CHI2R                  2.8238940863871083
+TRES                0.8054507546719289097
+ELONG                 291.716923589874852 1 0.00000000158365763399
+ELAT                   35.886429527849181 1 0.00000000279176120929
+PMELONG                -3.435668530209674 1 0.0024988310099438066
+PMELAT                -3.2011040528393315 1 0.004932025312577843
+PX                     0.2326830724414287 1 0.0294028105174692
+ECL                              IERS2010
+POSEPOCH           57775.0000000000000000
+F0                  216.17123053413746768 1 3.340362446498435987e-14
+F1              -7.908510042502377544e-16 1 9.421627315015070211e-22
+PEPOCH             57775.0000000000000000
+CORRECT_TROPOSPHERE                         Y
+PLANET_SHAPIRO                          Y
+NE_SW                                 0.0
+NE_SW1                                0.0
+SWM                                     0
+DM                  30.985948672332756411
+DM1                                   0.0
+DMEPOCH            57775.0000000000000000
+FD1                 3.950114256397138e-05 1 4.492060411858736e-07
+FD2                -2.227989029066053e-05 1 6.081639029950967e-07
+TZRMJD             57223.1703250593507523
+TZRSITE                                AO
+TZRFRQ                              430.0
+JUMP            -fe 430       -0.0045570220883871 1 8.983542259652982e-07

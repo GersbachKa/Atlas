@@ -1,0 +1,49 @@
+# Created: 2026-10-07T15:07:49.062370
+# PINT_version: 1.1.5
+# User: kyleg
+# Host: ASLNX-BHQ7Z84.vuds.vanderbilt.edu
+# OS: Linux-6.11.0-24-generic-x86_64-with-glibc2.39
+# Python: 3.12.13 | packaged by conda-forge | (main, Mar  5 2026, 16:50:00) [GCC 14.3.0]
+# Format: pint
+# read_time: 2026-10-07T14:15:25.850690
+# allow_tcb: False
+# convert_tcb: False
+# allow_T2: False
+# original_name: ../../datasets/ideal_NG15_nodmx/par/J0931-1902_ideal.par
+PSR                            J0931-1902
+EPHEM                               DE440
+CLOCK                        TT(BIPM2023)
+UNITS                                 TDB
+START              56351.0563002965464352
+FINISH             58942.9710802515658102
+INFO                                   -f
+TIMEEPH                              FB90
+T2CMETHOD                        IAU2000B
+DILATEFREQ                              N
+DMDATA                                  N
+NTOA                                 5473
+CHI2                   4750.6876086654565
+CHI2R                  0.8694523441920674
+TRES                3.4173302585619588197
+ELONG                 152.376965769901346 1 0.00000001023861723885
+ELAT                  -31.776726109465532 1 0.00000001590052735281
+PMELONG               -0.8033876928751927 1 0.016037138367669568
+PMELAT                 -4.861872090853352 1 0.028486868497537315
+PX                     1.1341051534010027 1 0.1683326233358001
+ECL                              IERS2010
+POSEPOCH           57647.0000000000000000
+F0                  215.60881046018855059 1 1.8077455565838315018e-13
+F1              -1.6862870929846272002e-16 1 6.4406315658589593973e-21
+PEPOCH             57647.0000000000000000
+CORRECT_TROPOSPHERE                         Y
+PLANET_SHAPIRO                          Y
+NE_SW                                 0.0
+NE_SW1                                0.0
+SWM                                     0
+DM                   41.48861956975474109
+DM1                                   0.0
+DMEPOCH            57647.0000000000000000
+TZRMJD             57160.8824407235919444
+TZRSITE                                GB
+TZRFRQ                           1217.909
+JUMP            -fe Rcvr_800     3.410721117698987e-06 1 1.0715184179980754e-07

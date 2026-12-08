@@ -1,0 +1,53 @@
+# Created: 2026-10-07T15:08:44.763164
+# PINT_version: 1.1.5
+# User: kyleg
+# Host: ASLNX-BHQ7Z84.vuds.vanderbilt.edu
+# OS: Linux-6.11.0-24-generic-x86_64-with-glibc2.39
+# Python: 3.12.13 | packaged by conda-forge | (main, Mar  5 2026, 16:50:00) [GCC 14.3.0]
+# Format: pint
+# read_time: 2026-10-07T14:19:00.625137
+# allow_tcb: False
+# convert_tcb: False
+# allow_T2: False
+# original_name: ../../datasets/ideal_NG15_nodmx/par/J1744-1134_ideal.par
+PSR                            J1744-1134
+EPHEM                               DE440
+CLOCK                        TT(BIPM2023)
+UNITS                                 TDB
+START              53216.1266927246892824
+FINISH             58940.4319003842387037
+INFO                                   -f
+TIMEEPH                              FB90
+T2CMETHOD                        IAU2000B
+DILATEFREQ                              N
+DMDATA                                  N
+NTOA                                17745
+CHI2                      77197.539189755
+CHI2R                   4.353572027394259
+TRES               0.76631112174065594883
+ELONG                 266.119413019071374 1 0.00000000053782594528
+ELAT                   11.805195937751995 1 0.00000000308339258390
+PMELONG                19.052068792112287 1 0.0005052878180995324
+PMELAT                 -8.871152583082466 1 0.002677348403583299
+PX                      2.393605350498136 1 0.007080340120232814
+ECL                              IERS2010
+POSEPOCH           56078.0000000000000000
+F0                   245.4261234450636177 1 9.729324108636619729e-15
+F1              -5.3810039695736162925e-16 1 1.2043619397597306166e-22
+PEPOCH             56078.0000000000000000
+CORRECT_TROPOSPHERE                         Y
+PLANET_SHAPIRO                          Y
+NE_SW                                 0.0
+NE_SW1                                0.0
+SWM                                     0
+DM                  3.1007030855392918288
+DM1                                   0.0
+DMEPOCH            56078.0000000000000000
+FD1                -0.0003227495164634168 1 1.763911319445067e-07
+FD2                 0.0003330844212108788 1 1.437182647285767e-07
+FD3               -0.00022158324333928578 1 1.068216147772868e-06
+FD4                 8.546241659617822e-05 1 1.4165543801453894e-06
+TZRMJD             55578.5384953116674421
+TZRSITE                                GB
+TZRFRQ                            753.605
+JUMP            -fe Rcvr1_2     4.244616367608153e-06 1 5.39424914303442e-08

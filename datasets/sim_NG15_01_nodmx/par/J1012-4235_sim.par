@@ -1,0 +1,61 @@
+# Created: 2026-10-07T15:07:55.719636
+# PINT_version: 1.1.5
+# User: kyleg
+# Host: ASLNX-BHQ7Z84.vuds.vanderbilt.edu
+# OS: Linux-6.11.0-24-generic-x86_64-with-glibc2.39
+# Python: 3.12.13 | packaged by conda-forge | (main, Mar  5 2026, 16:50:00) [GCC 14.3.0]
+# Format: pint
+# read_time: 2026-10-07T14:15:52.628424
+# allow_tcb: False
+# convert_tcb: False
+# allow_T2: False
+# original_name: ../../datasets/ideal_NG15_nodmx/par/J1012-4235_ideal.par
+PSR                            J1012-4235
+EPHEM                               DE440
+CLOCK                        TT(BIPM2023)
+UNITS                                 TDB
+START              57714.5067276215380903
+FINISH             58943.0559159282621065
+DILATEFREQ                              N
+DMDATA                                  N
+NTOA                                  797
+CHI2                    970.4145141615592
+CHI2R                  1.2393544242165506
+TRES                7.2243338343836939986
+ELONG                 176.789194177431114 1 0.00000009496796292503
+ELAT                  -48.910855605772781 1 0.00000006311702425116
+PMELONG                -6.130739669603694 1 0.18819018528026665
+PMELAT                 3.4008086692461186 1 0.35305911805212886
+PX                     -2.394126094263439 1 1.8983246677289543
+ECL                              IERS2010
+POSEPOCH           58329.0000000000000000
+F0                  322.46193271090533294 1 3.8094825853330492468e-12
+F1              -6.8114242405834593937e-16 1 3.262031854360278516e-19
+PEPOCH             58329.0000000000000000
+CORRECT_TROPOSPHERE                         Y
+PLANET_SHAPIRO                          Y
+NE_SW                                 0.0
+NE_SW1                                0.0
+SWM                                     0
+DM                  71.650567814202240156
+DM1                                   0.0
+DMEPOCH            58329.0000000000000000
+BINARY                                 DD
+PB                  37.972463230845355627 1 1.3001418495038173124e-08
+PBDOT                                 0.0
+A1                      21.26307556408202 1 4.981664606095211e-07
+A1DOT                                 0.0
+ECC                 0.0003458542191833321 1 6.230421626282016e-08
+EDOT                                  0.0
+T0                 58328.4001938060035108 1 0.0006850259897701822852
+OM                  335.97772574489265826 1 0.0064945324225848524366
+OMDOT                                 0.0
+A0                                    0.0
+B0                                    0.0
+GAMMA                                 0.0
+DR                                    0.0
+DTH                                   0.0
+TZRMJD             57714.5066041854563310
+TZRSITE                                GB
+TZRFRQ                            1680.42
+JUMP            -fe Rcvr_800    1.0366997554126736e-05 1 5.547980529359625e-07
